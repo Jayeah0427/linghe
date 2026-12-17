@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>零和账 · 多角色分账</title>
+<meta name="theme-color" content="#EAEBE3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="零和账">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* ===== 设计令牌 ===== */
+:root{
+  --paper:#EAEBE3;
+  --paper-2:#E0E2D6;
+  --card:#FBFBF7;
+  --ink:#1B2420;
+  --ink-2:#5C655D;
+  --ink-3:#8A9289;
+  --rule:#D2D5C7;
+  --jade:#1B7A5C;
+  --jade-soft:rgba(27,122,92,.10);
+  --jade-line:rgba(27,122,92,.30);
+  --brick:#A4412B;
+  --brick-soft:rgba(164,65,43,.09);
+  --brick-line:rgba(164,65,43,.28);
+  --accent:#234A6B;
+  --radius:18px;
+  --font-ui:'Noto Sans SC',-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --font-display:'Noto Serif SC','Songti SC','Noto Sans SC',serif;
+  --font-num:'Space Grotesk','Noto Sans SC',-apple-system,ui-monospace,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  min-height:100dvh;
+  background:#DCDED3;
+  color:var(--ink);
+  font-family:var(--font-ui);
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior-y:contain;
+}
+body.is-locked{overflow:hidden}
+h1,h2,h3,p,ul,li,figure{margin:0;padding:0}
+button{font-family:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;appearance:none;-webkit-appearance:none}
+input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;border-radius:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{
+  max-width:480px;
+  margin:0 auto;
+  min-height:100dvh;
+  padding:calc(14px + env(safe-area-inset-top)) 16px calc(104px + env(safe-area-inset-bottom));
+  background-color:var(--paper);
+  background-image:repeating-linear-gradient(to bottom,transparent 0 33px,rgba(27,36,32,.035) 33px 34px);
+}
+
+/* ===== 顶部 ===== */
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:6px 2px 16px}
+.brand h1{font-family:var(--font-display);font-size:28px;font-weight:900;letter-spacing:.06em;line-height:1.15}
+.brand p{margin-top:7px;font-size:11px;letter-spacing:.16em;color:var(--ink-3)}
+.icon-btn{
+  flex:0 0 auto;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--rule);background:transparent;color:var(--ink);
+  display:grid;place-items:center;transition:background .18s,border-color .18s;
+}
+.icon-btn:active{background:var(--paper-2)}
+.icon-btn svg{width:20px;height:20px;display:block}
+
+/* ===== 平衡仪 ===== */
+.level{
+  position:relative;
+  background:var(--paper-2);
+  border:1px solid var(--rule);
+  border-radius:var(--radius);
+  padding:14px 16px 15px;
+  margin-bottom:12px;
+}
+.level-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.level-label{display:block;font-size:10px;letter-spacing:.26em;color:var(--ink-3);padding-top:6px}
+.level-sum{
+  display:block;margin-top:2px;
+  font-family:var(--font-num);font-size:40px;font-weight:600;line-height:1;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em;
+}
+.level-chip{
+  flex:0 0 auto;margin-top:6px;max-width:150px;
+  font-size:11px;line-height:1.5;color:var(--ink-2);
+  border:1px dashed var(--rule);border-radius:999px;padding:5px 10px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.track{
+  position:relative;height:14px;margin-top:15px;border-radius:999px;
+  background:#D4D7C9;
+  box-shadow:inset 0 1px 2px rgba(27,36,32,.20),inset 0 -1px 0 rgba(255,255,255,.5);
+}
+.track i{position:absolute;top:-4px;bottom:-4px;width:1px;background:rgba(27,36,32,.22)}
+.track i.g1{left:calc(50% - 26px)}
+.track i.g2{left:50%;width:1px;background:rgba(27,36,32,.42)}
+.track i.g3{left:calc(50% + 26px)}
+.bubble{
+  position:absolute;left:50%;top:50%;width:64px;height:14px;
+  transform:translate(-50%,-50%);border-radius:999px;
+  background:var(--ink);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 1px 2px rgba(27,36,32,.28);
+}
+.bubble::after{
+  content:"";position:absolute;left:50%;top:50%;width:2px;height:6px;
+  transform:translate(-50%,-50%);border-radius:1px;background:rgba(255,255,255,.72);
+}
+.level-note{margin-top:10px;font-size:11.5px;line-height:1.6;color:var(--ink-3)}
+.level-note b{font-weight:600;color:var(--ink-2)}
+
+/* ===== 本次数额 ===== */
+.amount{position:sticky;top:0;z-index:5;padding:6px 0 10px;background:var(--paper)}
+.amount-card{
+  background:var(--card);border:1px solid var(--rule);border-radius:var(--radius);
+  padding:12px 14px 10px;
+}
+.amount-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px}
+.amount-label{font-size:11px;letter-spacing:.2em;color:var(--ink-3)}
+.amount-sub{font-size:11px;color:var(--ink-3)}
+.amount-row{display:flex;align-items:stretch;gap:8px}
+.amount-field{
+  flex:1 1 auto;min-width:0;display:flex;align-items:center;
+  height:52px;padding:0 12px;border-radius:12px;
+  border:1px solid var(--rule);background:var(--paper);
+  transition:border-color .18s,background .18s;
+}
+.amount-field.is-invalid{border-color:var(--brick);background:#FAF1EE}
+.amount-field input{
+  width:100%;min-width:0;border:0;background:transparent;padding:0;
+  font-family:var(--font-num);font-size:26px;font-weight:600;line-height:1;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em;
+}
+.amount-field input:focus{outline:none}
+.sign-btn{
+  flex:0 0 auto;width:52px;height:52px;border-radius:12px;
+  border:1px solid var(--rule);background:var(--card);
+  font-family:var(--font-num);font-size:20px;color:var(--ink-2);
+  transition:background .18s;
+}
+.sign-btn:active{background:var(--paper-2)}
+.presets{display:flex;gap:8px;margin-top:9px}
+.preset{
+  flex:1 1 0;min-width:0;height:38px;border-radius:999px;
+  border:1px solid var(--rule);background:transparent;
+  font-family:var(--font-num);font-size:15px;color:var(--ink-2);
+  font-variant-numeric:tabular-nums;transition:background .18s,color .18s,border-color .18s;
+}
+.preset.is-on{background:var(--ink);border-color:var(--ink);color:#F7F8F2;font-weight:600}
+.amount-hint{min-height:16px;margin-top:5px;font-size:11.5px;color:var(--brick)}
+
+/* ===== 角色卡 ===== */
+.roles{display:flex;flex-direction:column;gap:11px;margin-top:4px}
+.role{
+  background:var(--card);border:1px solid var(--rule);border-radius:var(--radius);
+  padding:13px 15px 15px;
+  transition:border-color .2s,box-shadow .2s;
+}
+.role.is-balancer{background:transparent;border-style:dashed;border-color:#C4C8B8}
+.role-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;border-bottom:1px dashed var(--rule)}
+.role-name{
+  font-family:var(--font-display);font-size:16px;font-weight:700;letter-spacing:.02em;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.chip{
+  flex:0 0 auto;font-size:10px;letter-spacing:.08em;color:var(--ink-3);
+  border:1px solid var(--rule);border-radius:999px;padding:3px 8px;
+}
+.role-main{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;margin-top:11px}
+.role-figure{flex:1 1 116px;min-width:0}
+.role-value{
+  display:block;font-family:var(--font-num);
+  font-size:clamp(36px,11.5vw,44px);font-weight:600;line-height:1;
+  font-variant-numeric:tabular-nums;letter-spacing:-.025em;
+  transform-origin:left center;
+}
+.is-pos{color:var(--jade)}
+.is-neg{color:var(--brick)}
+.is-zero{color:var(--ink-3)}
+.role-meta{display:block;margin-top:8px;font-size:11.5px;line-height:1.5;color:var(--ink-3)}
+.role-meta .dot{margin:0 5px;opacity:.55}
+.role-actions{display:flex;gap:8px;flex:0 0 auto;margin-left:auto}
+.op{
+  height:52px;min-width:68px;padding:0 12px;border-radius:14px;
+  border:1px solid transparent;
+  font-family:var(--font-num);font-size:17px;font-weight:600;
+  font-variant-numeric:tabular-nums;
+  transition:transform .12s ease,background .18s,border-color .18s;
+}
+.op:active{transform:scale(.96)}
+.op-pos{background:var(--jade-soft);border-color:var(--jade-line);color:var(--jade)}
+.op-neg{background:var(--brick-soft);border-color:var(--brick-line);color:var(--brick)}
+.op-zero{background:var(--paper-2);border-color:var(--rule);color:var(--ink-3)}
+.op:disabled{opacity:.45}
+.role-hint{margin-top:9px;font-size:11px;line-height:1.5;color:var(--ink-3)}
+.role-hint span{color:var(--ink-2)}
+
+/* ===== 底部工具条 ===== */
+.dock{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;
+  max-width:480px;margin:0 auto;
+  display:flex;gap:8px;
+  padding:9px 16px calc(9px + env(safe-area-inset-bottom));
+  background:rgba(234,235,227,.97);
+  border-top:1px solid var(--rule);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.dock button{
+  flex:1 1 0;min-width:0;height:46px;border-radius:13px;
+  border:1px solid var(--rule);background:var(--card);
+  font-size:13px;display:flex;align-items:center;justify-content:center;gap:5px;
+  transition:background .18s,opacity .18s;
+}
+.dock button:active{background:var(--paper-2)}
+.dock button:disabled{opacity:.38}
+.dock button.dock-primary{background:var(--ink);border-color:var(--ink);color:#F7F8F2;font-weight:600}
+.dock button.dock-primary:active{background:#2A3530}
+.dock button.dock-primary:disabled{background:var(--card);border-color:var(--rule);color:var(--ink);font-weight:400}
+.dock .save-dot{width:6px;height:6px;border-radius:50%;background:#7FD8B4;display:none}
+.dock .dock-primary .save-dot{display:inline-block}
+.dock .dock-primary:disabled .save-dot{display:none}
+.dock .count{
+  font-family:var(--font-num);font-size:11px;color:var(--ink-3);
+  border:1px solid var(--rule);border-radius:999px;
+  min-width:20px;padding:1px 5px;line-height:1.4;
+}
+
+/* ===== 浮层与面板 ===== */
+.scrim{
+  position:fixed;inset:0;z-index:30;background:rgba(23,30,26,.42);
+  opacity:0;pointer-events:none;transition:opacity .24s;
+}
+.scrim.is-open{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  max-width:480px;margin:0 auto;
+  max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--card);
+  border-radius:22px 22px 0 0;
+  padding:8px 18px calc(16px + env(safe-area-inset-bottom));
+  transform:translateY(103%);
+  visibility:hidden;
+  transition:transform .3s cubic-bezier(.22,.9,.3,1),visibility 0s linear .3s;
+  box-shadow:0 -12px 40px rgba(23,30,26,.16);
+}
+.sheet.is-open{transform:translateY(0);visibility:visible;transition:transform .3s cubic-bezier(.22,.9,.3,1),visibility 0s}
+.grab{width:44px;height:4px;border-radius:2px;background:var(--rule);margin:6px auto 12px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px}
+.sheet-head h2{font-family:var(--font-display);font-size:18px;font-weight:700;letter-spacing:.02em}
+.text-btn{border:0;background:none;font-size:13px;color:var(--ink-3);padding:4px 2px}
+.sheet-body{display:flex;flex-direction:column;gap:12px}
+.field-label{display:block;font-size:11px;letter-spacing:.18em;color:var(--ink-3);margin-bottom:7px}
+.segmented{display:flex;gap:6px;padding:4px;border:1px solid var(--rule);border-radius:999px;background:var(--paper)}
+.seg{
+  flex:1 1 0;height:40px;border:0;border-radius:999px;background:transparent;
+  font-size:13.5px;color:var(--ink-2);
+}
+.seg.is-on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(27,36,32,.14)}
+.setup-list{display:flex;flex-direction:column;gap:9px}
+.setup-row{border:1px solid var(--rule);border-radius:14px;padding:10px 12px 12px;background:var(--paper)}
+.setup-line{display:flex;align-items:center;gap:8px}
+.setup-name{
+  flex:1 1 auto;min-width:0;height:38px;padding:0 2px;
+  border:0;border-bottom:1px solid var(--rule);background:transparent;
+  font-size:16px;font-weight:600;letter-spacing:.02em;
+}
+.setup-name:focus{outline:none;border-bottom-color:var(--ink)}
+.setup-initial{display:flex;align-items:center;gap:10px;margin-top:9px}
+.setup-initial span{flex:0 0 auto;font-size:11px;letter-spacing:.08em;color:var(--ink-3)}
+.setup-initial input{
+  flex:1 1 auto;min-width:0;height:42px;padding:0 10px;
+  border:1px solid var(--rule);border-radius:10px;background:var(--card);
+  font-family:var(--font-num);font-size:17px;font-weight:600;
+  font-variant-numeric:tabular-nums;text-align:right;
+}
+.setup-note{min-height:18px;font-size:11.5px;line-height:1.6;color:var(--ink-3)}
+.setup-note.is-warn{color:var(--brick)}
+.setup-note.is-ok{color:var(--jade)}
+.sheet-help{font-size:11.5px;line-height:1.7;color:var(--ink-3)}
+.sheet-foot{
+  position:sticky;bottom:0;display:flex;gap:9px;
+  padding:12px 0 2px;margin-top:14px;background:var(--card);
+}
+.btn{
+  flex:1 1 0;height:48px;border-radius:13px;
+  border:1px solid var(--rule);background:transparent;
+  font-size:15px;
+}
+.btn-primary{background:var(--ink);border-color:var(--ink);color:#F7F8F2;font-weight:600}
+.btn-danger{background:var(--brick);border-color:var(--brick);color:#FBF6F3;font-weight:600}
+.sheet--compact .sheet-head{padding-bottom:4px}
+
+/* ===== 明细 ===== */
+.log-list{list-style:none;display:flex;flex-direction:column}
+.log-item{
+  display:grid;grid-template-columns:42px 1fr;gap:2px 8px;
+  padding:10px 0;border-bottom:1px dashed var(--rule);
+}
+.log-time{grid-row:span 2;font-family:var(--font-num);font-size:11.5px;color:var(--ink-3);padding-top:2px;font-variant-numeric:tabular-nums}
+.log-main{font-size:14px;color:var(--ink)}
+.log-main b{font-weight:600}
+.log-sub{font-size:11.5px;color:var(--ink-3)}
+.log-save{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 0;border-bottom:1px dashed var(--rule);
+  font-size:11.5px;color:var(--ink-3);
+}
+.log-save span:last-child{
+  flex:1 1 auto;border-top:1px dashed var(--rule);padding-top:2px;
+}
+.empty{
+  padding:18px 0 10px;font-size:13px;line-height:1.7;color:var(--ink-3);
+}
+.toast{
+  position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));z-index:25;
+  max-width:min(88vw,420px);
+  padding:9px 15px;border-radius:999px;
+  background:rgba(27,36,32,.94);color:#F7F8F2;
+  font-size:12.5px;line-height:1.5;text-align:center;
+  opacity:0;transform:translate(-50%,8px);pointer-events:none;
+  transition:opacity .2s ease,transform .2s ease;
+}
+.toast.is-on{opacity:1;transform:translate(-50%,0)}
+
+/* ===== 动效 ===== */
+@keyframes bumpUp{0%{transform:translateY(5px);opacity:.35}100%{transform:translateY(0);opacity:1}}
+@keyframes bumpDown{0%{transform:translateY(-5px);opacity:.35}100%{transform:translateY(0);opacity:1}}
+.role-value.is-flash-up{animation:bumpUp .42s cubic-bezier(.2,.8,.3,1)}
+.role-value.is-flash-down{animation:bumpDown .42s cubic-bezier(.2,.8,.3,1)}
+@keyframes joltRight{0%{transform:translate(-50%,-50%)}30%{transform:translate(calc(-50% + 9px),-50%)}100%{transform:translate(-50%,-50%)}}
+@keyframes joltLeft{0%{transform:translate(-50%,-50%)}30%{transform:translate(calc(-50% - 9px),-50%)}100%{transform:translate(-50%,-50%)}}
+.bubble.is-jolt-right{animation:joltRight .55s cubic-bezier(.3,.85,.3,1)}
+.bubble.is-jolt-left{animation:joltLeft .55s cubic-bezier(.3,.85,.3,1)}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.is-shake{animation:shake .3s ease}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+
+@media (min-width:520px){
+  .app{box-shadow:0 28px 70px rgba(27,36,32,.10)}
+  .dock{border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>零和账</h1>
+      <p>多角色分账 · 合计恒为零</p>
+    </div>
+    <button class="icon-btn" id="btnSetup" type="button" aria-label="角色设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h7M15 17h5"></path>
+        <circle cx="16" cy="7" r="2"></circle>
+        <circle cx="9" cy="12" r="2"></circle>
+        <circle cx="13" cy="17" r="2"></circle>
+      </svg>
+    </button>
+  </header>
+
+  <!-- ===== 平衡仪：合计校验 ===== -->
+  <section class="level" aria-label="合计校验">
+    <div class="level-top">
+      <div>
+        <span class="level-label">合计</span>
+        <strong class="level-sum" id="sumValue">0</strong>
+      </div>
+      <span class="level-chip" id="balancerChip">补差：角色三</span>
+    </div>
+    <div class="track" aria-hidden="true">
+      <i class="g1"></i><i class="g2"></i><i class="g3"></i>
+      <span class="bubble" id="levelBubble"></span>
+    </div>
+    <p class="level-note">任何角色都能加减，最久没被改动的 <b id="balancerNameNote">角色三</b> 自动补差，合计始终为 0。</p>
+  </section>
+
+  <!-- ===== 本次数额 ===== -->
+  <section class="amount" aria-label="本次加减数额">
+    <div class="amount-card">
+      <div class="amount-head">
+        <span class="amount-label">本次数额</span>
+        <span class="amount-sub">点角色卡上的按钮记账</span>
+      </div>
+      <div class="amount-row">
+        <div class="amount-field" id="amountField">
+          <input id="amountInput" type="text" inputmode="decimal" value="1" autocomplete="off" aria-label="本次加减数额">
+        </div>
+        <button class="sign-btn" id="signBtn" type="button" aria-label="切换正负号">±</button>
+      </div>
+      <div class="presets" id="presets">
+        <button class="preset" type="button" data-value="1">1</button>
+        <button class="preset" type="button" data-value="5">5</button>
+        <button class="preset" type="button" data-value="10">10</button>
+        <button class="preset" type="button" data-value="20">20</button>
+      </div>
+      <p class="amount-hint" id="amountHint"></p>
+    </div>
+  </section>
+
+  <!-- ===== 角色列表 ===== -->
+  <main class="roles" id="roles"></main>
+</div>
+
+<!-- ===== 底部工具条 ===== -->
+<footer class="dock">
+  <button type="button" id="btnUndo">撤销</button>
+  <button type="button" id="btnLog">明细 <span class="count" id="logCount">0</span></button>
+  <button type="button" id="btnReset">重置</button>
+  <button type="button" id="btnSave" class="dock-primary"><span class="save-dot" aria-hidden="true"></span>保存</button>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- ===== 角色设置面板 ===== -->
+<section class="sheet" id="setupSheet" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <h2 id="setupTitle">角色设置</h2>
+    <button class="text-btn" type="button" data-close>关闭</button>
+  </div>
+  <div class="sheet-body">
+    <div>
+      <span class="field-label">角色数量</span>
+      <div class="segmented" role="group" aria-label="角色数量">
+        <button class="seg" type="button" data-count="3">3 个角色</button>
+        <button class="seg" type="button" data-count="4">4 个角色</button>
+      </div>
+    </div>
+    <div class="setup-list" id="setupList"></div>
+    <p class="setup-note" id="setupNote"></p>
+    <p class="sheet-help">规则：每个角色都能自由加减。改动时，最久没被改动的那一个角色会自动补差——3 个角色改其中 2 个，第 3 个自动变；4 个角色改其中 3 个，第 4 个自动变，合计永远是 0。</p>
+    <p class="sheet-help">保存：底部「保存」会把当前数字定为新的原始数字，每个角色的「变动」归零，并清空本轮明细，然后开始新一轮。</p>
+    <p class="sheet-help">iPhone 用法：在 Safari 中打开后点分享按钮 → 添加到主屏幕，就能像 App 一样全屏使用；数据保存在本机浏览器里。</p>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn" type="button" data-close>取消</button>
+    <button class="btn btn-primary" type="button" id="setupSave">保存并重置</button>
+  </div>
+</section>
+
+<!-- ===== 明细面板 ===== -->
+<section class="sheet" id="logSheet" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <h2 id="logTitle">数字变动明细</h2>
+    <button class="text-btn" type="button" data-close>关闭</button>
+  </div>
+  <div class="sheet-body" id="logList"></div>
+  <div class="sheet-foot">
+    <button class="btn" type="button" data-close>收起</button>
+  </div>
+</section>
+
+<!-- ===== 重置确认 ===== -->
+<section class="sheet sheet--compact" id="confirmSheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <h2 id="confirmTitle">重置所有变动？</h2>
+  </div>
+  <div class="sheet-body">
+    <p class="sheet-help">每个角色都会回到原始数字，数字变动明细会一并清空。这一步不能用撤销恢复。</p>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn" type="button" data-close>取消</button>
+    <button class="btn btn-danger" type="button" id="confirmReset">重置</button>
+  </div>
+</section>
+
+<script>
+(function(){
+  'use strict';
+
+  var STORE_KEY = 'zero-sum-ledger.v2';
+  var DEFAULT_NAMES = ['角色一','角色二','角色三','角色四'];
+  var MAX_LOG = 100;
+  var MAX_UNDO = 40;
+
+  var state = null;
+  var draft = null;
+  var pendingFlash = {};
+  var amountInvalid = false;
+  var openSheetEl = null;
+  var toastTimer = null;
+
+  var els = {};
+
+  /* ---------- 数字格式化 ---------- */
+  function absToText(abs){
+    var whole = Math.floor(abs / 100);
+    var frac = abs % 100;
+    var s = whole.toLocaleString('en-US');
+    if (frac > 0){
+      var f = String(frac);
+      if (f.length === 1) f = '0' + f;
+      if (f.charAt(1) === '0') f = f.charAt(0);
+      s += '.' + f;
+    }
+    return s;
+  }
+  function fmtDelta(c){
+    if (!c) return '0';
+    return (c > 0 ? '+' : '−') + absToText(Math.abs(c));
+  }
+  function fmtPlain(c){
+    if (!c) return '0';
+    return (c < 0 ? '−' : '') + absToText(Math.abs(c));
+  }
+  function rawAmount(c){ return String(c / 100); }
+
+  function parseCents(raw){
+    if (raw === null || raw === undefined) return null;
+    var s = String(raw).trim()
+      .replace(/[−–—－]/g, '-')
+      .replace(/＋/g, '+')
+      .replace(/[，,\s]/g, '')
+      .replace(/。/g, '.');
+    if (!s) return null;
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return null;
+    var v = parseFloat(s);
+    if (!isFinite(v)) return null;
+    return Math.round(v * 100);
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  /* ---------- 状态 ---------- */
+  function makeDefault(){
+    var roles = [0,1,2].map(function(i){
+      return { id:'r'+(i+1), name:DEFAULT_NAMES[i], initial:0, cents:0 };
+    });
+    return { roles:roles, amount:100, log:[], undo:[], touch:{}, seq:0 };
+  }
+
+  function byId(id){
+    for (var i = 0; i < state.roles.length; i++){
+      if (state.roles[i].id === id) return state.roles[i];
+    }
+    return null;
+  }
+
+  function sumOthers(roles, id){
+    var s = 0;
+    for (var i = 0; i < roles.length; i++){
+      if (roles[i].id !== id) s += roles[i].cents;
+    }
+    return s;
+  }
+
+  // 最久没被改动的角色承担差额；都没动过时取最后一个角色
+  function computeBalancerId(roles, touch){
+    var best = roles.length ? roles[0].id : null;
+    var bestSeq = Infinity;
+    for (var i = 0; i < roles.length; i++){
+      var s = touch[roles[i].id] || 0;
+      if (s <= bestSeq){
+        bestSeq = s;
+        best = roles[i].id;
+      }
+    }
+    return best;
+  }
+
+  function fitToZero(roles, balancerId){
+    for (var i = 0; i < roles.length; i++){
+      if (roles[i].id === balancerId){
+        roles[i].cents = -sumOthers(roles, balancerId);
+        return;
+      }
+    }
+  }
+
+  function mapRoles(list){
+    return list.slice(0,4).map(function(r, i){
+      var name = (r && typeof r.name === 'string' && r.name.trim()) ? r.name.trim().slice(0,8) : DEFAULT_NAMES[i];
+      var initial = (r && isFinite(r.initial)) ? Math.round(r.initial) : 0;
+      var cents = (r && isFinite(r.cents)) ? Math.round(r.cents) : initial;
+      return { id:'r'+(i+1), name:name, initial:initial, cents:cents };
+    });
+  }
+
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw){
+        // 尝试迁移第一版的角色设置（角色名 / 数量 / 原始数字）
+        var oldRaw = localStorage.getItem('zero-sum-ledger.v1');
+        if (!oldRaw) return { state: makeDefault(), fresh: true };
+        var oldData = JSON.parse(oldRaw);
+        if (!oldData || !Array.isArray(oldData.roles) || oldData.roles.length < 3){
+          return { state: makeDefault(), fresh: true };
+        }
+        var oldRoles = mapRoles(oldData.roles);
+        var oldAmount = isFinite(oldData.amount) ? Math.round(oldData.amount) : 100;
+        var migrated = {
+          roles: oldRoles,
+          amount: oldAmount === 0 ? 100 : oldAmount,
+          log: [],
+          undo: [],
+          touch: {},
+          seq: 0
+        };
+        fitToZero(migrated.roles, computeBalancerId(migrated.roles, migrated.touch));
+        return { state: migrated, fresh: false };
+      }
+      var data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.roles) || data.roles.length < 3){
+        return { state: makeDefault(), fresh: false };
+      }
+      var roles = mapRoles(data.roles);
+      var touch = {};
+      if (data.touch && typeof data.touch === 'object'){
+        roles.forEach(function(r){
+          var v = Number(data.touch[r.id]);
+          touch[r.id] = isFinite(v) && v > 0 ? Math.floor(v) : 0;
+        });
+      }
+      var seq = isFinite(data.seq) ? Math.floor(data.seq) : 0;
+      roles.forEach(function(r){ if (touch[r.id] > seq) seq = touch[r.id]; });
+      var amount = isFinite(data.amount) ? Math.round(data.amount) : 100;
+      var log = Array.isArray(data.log) ? data.log.filter(function(e){
+        if (!e || !isFinite(e.t)) return false;
+        if (e.type === 'save') return true;
+        return isFinite(e.delta) && typeof e.actor === 'string';
+      }).slice(-MAX_LOG) : [];
+      var parsed = { roles:roles, amount:(amount === 0 ? 100 : amount), log:log, undo:[], touch:touch, seq:seq };
+      fitToZero(parsed.roles, computeBalancerId(parsed.roles, parsed.touch));
+      return { state:parsed, fresh:false };
+    }catch(e){
+      return { state: makeDefault(), fresh:false };
+    }
+  }
+
+  function save(){
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        roles: state.roles.map(function(r){
+          return { id:r.id, name:r.name, initial:r.initial, cents:r.cents };
+        }),
+        amount: state.amount,
+        touch: state.touch,
+        seq: state.seq,
+        log: state.log.slice(-MAX_LOG)
+      }));
+    }catch(e){}
+  }
+
+  /* ---------- 渲染 ---------- */
+  function opClass(delta){
+    if (delta > 0) return 'op-pos';
+    if (delta < 0) return 'op-neg';
+    return 'op-zero';
+  }
+
+  function renderSummary(){
+    var sum = 0;
+    state.roles.forEach(function(r){ sum += r.cents; });
+    els.sum.textContent = fmtPlain(sum);
+
+    var balId = computeBalancerId(state.roles, state.touch);
+    var bal = byId(balId);
+    var name = bal ? bal.name : '—';
+    els.balancerChip.textContent = '补差：' + name;
+    els.balancerNameNote.textContent = name;
+  }
+
+  function renderRoles(){
+    var amount = state.amount;
+    var blocked = amountInvalid || amount === 0;
+    var balId = computeBalancerId(state.roles, state.touch);
+
+    var html = state.roles.map(function(r){
+      var isBal = r.id === balId;
+      var delta = r.cents - r.initial;
+      var cls = r.cents > 0 ? 'is-pos' : (r.cents < 0 ? 'is-neg' : 'is-zero');
+      var minusDelta = -amount;
+      var plusDelta = amount;
+
+      var actions = '<div class="role-actions">'
+        + '<button class="op ' + opClass(minusDelta) + '" type="button" data-act="minus" data-id="' + r.id + '"'
+        + (blocked ? ' disabled' : '') + ' aria-label="' + esc(r.name) + ' 减 ' + fmtPlain(Math.abs(amount)) + '">'
+        + fmtDelta(minusDelta) + '</button>'
+        + '<button class="op ' + opClass(plusDelta) + '" type="button" data-act="plus" data-id="' + r.id + '"'
+        + (blocked ? ' disabled' : '') + ' aria-label="' + esc(r.name) + ' 加 ' + fmtPlain(Math.abs(amount)) + '">'
+        + fmtDelta(plusDelta) + '</button>'
+        + '</div>';
+
+      return '<article class="role' + (isBal ? ' is-balancer' : '') + '" data-id="' + r.id + '">'
+        + '<div class="role-top">'
+        + '<h2 class="role-name">' + esc(r.name) + '</h2>'
+        + (isBal ? '<span class="chip">自动补差</span>' : '')
+        + '</div>'
+        + '<div class="role-main">'
+        + '<div class="role-figure">'
+        + '<span class="role-value ' + cls + '" data-value="' + r.id + '">' + fmtDelta(r.cents) + '</span>'
+        + '<span class="role-meta">原始 ' + fmtPlain(r.initial)
+        + '<span class="dot">·</span>变动 ' + fmtDelta(delta) + '</span>'
+        + '</div>' + actions + '</div>'
+        + (isBal ? '<p class="role-hint">它也能直接加减，按下后由别的角色接手补差</p>' : '')
+        + '</article>';
+    }).join('');
+
+    els.roles.innerHTML = html;
+
+    Object.keys(pendingFlash).forEach(function(id){
+      var el = els.roles.querySelector('[data-value="' + id + '"]');
+      if (el) el.classList.add(pendingFlash[id] > 0 ? 'is-flash-up' : 'is-flash-down');
+    });
+    pendingFlash = {};
+  }
+
+  function syncAmountUI(){
+    if (document.activeElement !== els.amountInput){
+      els.amountInput.value = rawAmount(state.amount);
+    }
+    els.amountField.classList.toggle('is-invalid', amountInvalid);
+    els.amountHint.textContent = amountInvalid ? '请填写一个不为 0 的数字，可带负号或小数点。' : '';
+    Array.prototype.forEach.call(els.presets.querySelectorAll('.preset'), function(btn){
+      var v = Number(btn.dataset.value) * 100;
+      btn.classList.toggle('is-on', !amountInvalid && Math.abs(state.amount) === v);
+    });
+  }
+
+  function render(){
+    renderSummary();
+    renderRoles();
+    syncAmountUI();
+    els.undo.disabled = state.undo.length === 0;
+    els.logCount.textContent = String(state.log.length);
+    els.btnSave.disabled = !state.roles.some(function(r){ return r.cents !== r.initial; });
+  }
+
+  /* ---------- 动效 ---------- */
+  function jolt(dir){
+    var b = els.bubble;
+    b.classList.remove('is-jolt-left', 'is-jolt-right');
+    void b.offsetWidth;
+    b.classList.add(dir === 'right' ? 'is-jolt-right' : 'is-jolt-left');
+  }
+
+  function shake(el){
+    el.classList.remove('is-shake');
+    void el.offsetWidth;
+    el.classList.add('is-shake');
+  }
+
+  function showToast(text){
+    if (!els.toast) return;
+    els.toast.textContent = text;
+    els.toast.classList.add('is-on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){
+      els.toast.classList.remove('is-on');
+    }, 2200);
+  }
+
+  /* ---------- 记账 ---------- */
+  function pushUndo(){
+    state.undo.push({
+      roles: state.roles.map(function(r){ return { id:r.id, cents:r.cents }; }),
+      touch: JSON.parse(JSON.stringify(state.touch)),
+      seq: state.seq,
+      logLen: state.log.length
+    });
+    if (state.undo.length > MAX_UNDO) state.undo.shift();
+  }
+
+  function applyDelta(roleId, delta){
+    if (!delta) return;
+    var role = byId(roleId);
+    if (!role) return;
+
+    pushUndo();
+
+    var oldBalId = computeBalancerId(state.roles, state.touch);
+
+    // 1. 先把这次加减记到被点的角色上
+    role.cents += delta;
+    // 2. 它成为“最近改动”的角色
+    state.seq += 1;
+    state.touch[roleId] = state.seq;
+    // 3. 最久没被改动的角色接手补差
+    var balId = computeBalancerId(state.roles, state.touch);
+    var bal = byId(balId);
+    var before = bal ? bal.cents : 0;
+    fitToZero(state.roles, balId);
+    var applied = bal ? bal.cents - before : 0;
+
+    state.log.push({
+      t: Date.now(),
+      actor: roleId,
+      delta: delta,
+      balancer: balId,
+      balancerDelta: applied,
+      balancerAfter: bal ? bal.cents : 0
+    });
+    if (state.log.length > MAX_LOG) state.log = state.log.slice(-MAX_LOG);
+
+    pendingFlash[roleId] = delta > 0 ? 1 : -1;
+    if (bal && applied) pendingFlash[bal.id] = applied > 0 ? 1 : -1;
+
+    save();
+    render();
+    jolt(delta > 0 ? 'right' : 'left');
+
+    if (oldBalId !== balId && bal){
+      showToast(bal.name + ' 接手补差，现为 ' + fmtDelta(bal.cents) + '，合计仍为 0');
+    }
+  }
+
+  function undoLast(){
+    var snap = state.undo.pop();
+    if (!snap) return;
+    state.roles.forEach(function(r){
+      for (var i = 0; i < snap.roles.length; i++){
+        if (snap.roles[i].id === r.id){
+          pendingFlash[r.id] = r.cents > snap.roles[i].cents ? -1 : 1;
+          r.cents = snap.roles[i].cents;
+          break;
+        }
+      }
+    });
+    state.touch = snap.touch;
+    state.seq = snap.seq;
+    state.log = state.log.slice(0, snap.logLen);
+    save();
+    render();
+  }
+
+  function resetAll(){
+    state.roles.forEach(function(r){
+      if (r.cents !== r.initial) pendingFlash[r.id] = r.cents > r.initial ? -1 : 1;
+      r.cents = r.initial;
+    });
+    state.touch = {};
+    state.seq = 0;
+    state.log = [];
+    state.undo = [];
+    save();
+    render();
+    closeSheet();
+  }
+
+  // 保存：把当前数字定为新的「原始数字」，本轮变动归零，明细里留一条分界
+  function saveLedger(){
+    var dirty = state.roles.some(function(r){ return r.cents !== r.initial; });
+    if (!dirty) return;
+    state.roles.forEach(function(r){
+      if (r.cents !== r.initial) pendingFlash[r.id] = r.cents > r.initial ? 1 : -1;
+      r.initial = r.cents;
+    });
+    state.log.push({ t: Date.now(), type: 'save' });
+    if (state.log.length > MAX_LOG) state.log = state.log.slice(-MAX_LOG);
+    state.undo = [];
+    save();
+    render();
+    showToast('已保存：当前数字成为新的原始值，变动归零');
+  }
+
+  /* ---------- 面板开关 ---------- */
+  function openSheet(el){
+    if (openSheetEl && openSheetEl !== el) openSheetEl.classList.remove('is-open');
+    openSheetEl = el;
+    els.scrim.classList.add('is-open');
+    el.classList.add('is-open');
+    document.body.classList.add('is-locked');
+    el.scrollTop = 0;
+  }
+
+  function closeSheet(){
+    if (openSheetEl){
+      openSheetEl.classList.remove('is-open');
+      openSheetEl = null;
+    }
+    els.scrim.classList.remove('is-open');
+    document.body.classList.remove('is-locked');
+  }
+
+  /* ---------- 角色设置 ---------- */
+  function openSetup(){
+    draft = {
+      rows: state.roles.map(function(r){
+        return { id:r.id, name:r.name, initial:rawAmount(r.initial) };
+      })
+    };
+    renderSetup();
+    openSheet(els.setupSheet);
+  }
+
+  function renderSetup(){
+    Array.prototype.forEach.call(els.setupSheet.querySelectorAll('.seg'), function(btn){
+      var on = Number(btn.dataset.count) === draft.rows.length;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+
+    els.setupList.innerHTML = draft.rows.map(function(row, i){
+      return '<div class="setup-row" data-id="' + row.id + '">'
+        + '<div class="setup-line">'
+        + '<input class="setup-name" type="text" data-field="name" data-id="' + row.id + '"'
+        + ' value="' + esc(row.name) + '" maxlength="8" placeholder="' + DEFAULT_NAMES[i] + '"'
+        + ' aria-label="第 ' + (i+1) + ' 个角色名称">'
+        + '</div>'
+        + '<label class="setup-initial"><span>原始数字</span>'
+        + '<input type="text" inputmode="decimal" data-field="initial" data-id="' + row.id + '"'
+        + ' value="' + esc(row.initial) + '" autocomplete="off" aria-label="' + esc(row.name) + ' 的原始数字">'
+        + '</label></div>';
+    }).join('');
+
+    updateSetupNote();
+  }
+
+  function setupParsed(){
+    return draft.rows.map(function(r){ return parseCents(r.initial); });
+  }
+
+  function updateSetupNote(){
+    if (!draft) return;
+    var parsed = setupParsed();
+    var bad = parsed.indexOf(null) > -1;
+    var sum = 0;
+    parsed.forEach(function(v){ if (v !== null) sum += v; });
+    var lastRow = draft.rows[draft.rows.length - 1];
+
+    els.setupNote.classList.remove('is-warn', 'is-ok');
+
+    if (bad){
+      els.setupNote.classList.add('is-warn');
+      els.setupNote.textContent = '原始数字只能填数字，可带负号或小数点。';
+      return;
+    }
+    if (sum === 0){
+      els.setupNote.classList.add('is-ok');
+      els.setupNote.textContent = '合计 0，符合「总和必须为 0」的规则。';
+      return;
+    }
+    var others = 0;
+    draft.rows.forEach(function(r, i){ if (r.id !== lastRow.id) others += parsed[i]; });
+    els.setupNote.classList.add('is-warn');
+    els.setupNote.textContent = '当前合计 ' + fmtDelta(sum) + '，总和须为 0；保存后「'
+      + (lastRow.name || '角色' + draft.rows.length)
+      + '」的原始数字会设为 ' + fmtDelta(-others) + '。';
+  }
+
+  function setCount(n){
+    if (!draft || !n || n === draft.rows.length) return;
+    if (n > draft.rows.length){
+      for (var i = draft.rows.length; i < n; i++){
+        draft.rows.push({ id:'r'+(i+1), name:DEFAULT_NAMES[i], initial:'0' });
+      }
+    } else {
+      draft.rows.length = n;
+    }
+    renderSetup();
+  }
+
+  function saveSetup(){
+    var parsed = setupParsed();
+    if (parsed.indexOf(null) > -1){
+      updateSetupNote();
+      shake(els.setupNote);
+      return;
+    }
+    var lastId = draft.rows[draft.rows.length - 1].id;
+    var others = 0;
+    draft.rows.forEach(function(r, i){ if (r.id !== lastId) others += parsed[i]; });
+
+    var roles = draft.rows.map(function(r, i){
+      var initial = (r.id === lastId) ? -others : parsed[i];
+      var name = (r.name || '').trim().slice(0, 8) || DEFAULT_NAMES[i];
+      return { id:'r'+(i+1), name:name, initial:initial, cents:initial };
+    });
+
+    state = {
+      roles: roles,
+      amount: state.amount,
+      log: [],
+      undo: [],
+      touch: {},
+      seq: 0
+    };
+    save();
+    closeSheet();
+    render();
+    jolt('right');
+  }
+
+  /* ---------- 明细 ---------- */
+  function timeText(t){
+    var d = new Date(t);
+    var hh = String(d.getHours());
+    var mm = String(d.getMinutes());
+    if (hh.length < 2) hh = '0' + hh;
+    if (mm.length < 2) mm = '0' + mm;
+    return hh + ':' + mm;
+  }
+
+  function renderLog(){
+    if (!state.log.length){
+      els.logList.innerHTML = '<p class="empty">还没有记录。先在「本次数额」里填好数字，再点任意角色的减号或加号，这里就会逐笔记下来，包括由谁补差。</p>';
+      return;
+    }
+    var items = state.log.slice().reverse().map(function(e){
+      if (e.type === 'save'){
+        return '<li class="log-save">'
+          + '<span class="log-time">' + timeText(e.t) + '</span>'
+          + '<span>已保存 · 变动归零</span>'
+          + '</li>';
+      }
+      var actor = byId(e.actor);
+      var bal = e.balancer ? byId(e.balancer) : null;
+      var sub;
+      if (bal){
+        sub = esc(bal.name) + ' 补差，现为 '
+            + (typeof e.balancerAfter === 'number' ? fmtDelta(e.balancerAfter) : '0');
+      } else {
+        sub = '补差角色已变更';
+      }
+      return '<li class="log-item">'
+        + '<span class="log-time">' + timeText(e.t) + '</span>'
+        + '<span class="log-main"><b>' + esc(actor ? actor.name : '角色') + '</b> '
+        + fmtDelta(e.delta) + '</span>'
+        + '<span class="log-sub">' + sub + '</span>'
+        + '</li>';
+    }).join('');
+    els.logList.innerHTML = '<ul class="log-list">' + items + '</ul>';
+  }
+
+  /* ---------- 事件 ---------- */
+  function bind(){
+    els.amountInput.addEventListener('input', function(){
+      var c = parseCents(els.amountInput.value);
+      if (c === null || c === 0){
+        amountInvalid = true;
+      } else {
+        amountInvalid = false;
+        state.amount = c;
+        save();
+      }
+      renderRoles();
+      syncAmountUI();
+    });
+
+    els.amountInput.addEventListener('blur', function(){
+      amountInvalid = false;
+      els.amountInput.value = rawAmount(state.amount);
+      renderRoles();
+      syncAmountUI();
+    });
+
+    els.amountInput.addEventListener('keydown', function(ev){
+      if (ev.key === 'Enter'){ ev.preventDefault(); els.amountInput.blur(); }
+    });
+
+    els.signBtn.addEventListener('click', function(){
+      var c = parseCents(els.amountInput.value);
+      if (c === null || c === 0){
+        amountInvalid = true;
+        syncAmountUI();
+        shake(els.amountField);
+        return;
+      }
+      state.amount = -c;
+      amountInvalid = false;
+      els.amountInput.value = rawAmount(state.amount);
+      save();
+      renderRoles();
+      syncAmountUI();
+    });
+
+    els.presets.addEventListener('click', function(ev){
+      var btn = ev.target.closest('.preset');
+      if (!btn) return;
+      var v = Number(btn.dataset.value) * 100;
+      var negative = !amountInvalid && state.amount < 0;
+      state.amount = negative ? -v : v;
+      amountInvalid = false;
+      els.amountInput.value = rawAmount(state.amount);
+      save();
+      renderRoles();
+      syncAmountUI();
+    });
+
+    els.roles.addEventListener('click', function(ev){
+      var btn = ev.target.closest('button');
+      if (!btn) return;
+      var act = btn.dataset.act;
+      if (act !== 'plus' && act !== 'minus') return;
+      if (amountInvalid || !state.amount){
+        shake(els.amountField);
+        els.amountInput.focus();
+        return;
+      }
+      applyDelta(btn.dataset.id, act === 'plus' ? state.amount : -state.amount);
+    });
+
+    els.undo.addEventListener('click', undoLast);
+
+    els.btnSave.addEventListener('click', saveLedger);
+
+    els.btnLog.addEventListener('click', function(){
+      renderLog();
+      openSheet(els.logSheet);
+    });
+
+    els.btnReset.addEventListener('click', function(){
+      openSheet(els.confirmSheet);
+    });
+
+    els.confirmReset.addEventListener('click', resetAll);
+
+    els.btnSetup.addEventListener('click', openSetup);
+
+    els.setupSave.addEventListener('click', saveSetup);
+
+    els.setupList.addEventListener('input', function(ev){
+      var input = ev.target;
+      if (!input.dataset || !input.dataset.field) return;
+      var row = null;
+      draft.rows.forEach(function(r){ if (r.id === input.dataset.id) row = r; });
+      if (!row) return;
+      if (input.dataset.field === 'name') row.name = input.value;
+      else row.initial = input.value;
+      updateSetupNote();
+    });
+
+    els.setupSheet.addEventListener('click', function(ev){
+      var seg = ev.target.closest('.seg');
+      if (!seg) return;
+      setCount(Number(seg.dataset.count));
+    });
+
+    document.addEventListener('click', function(ev){
+      if (ev.target.closest('[data-close]')) closeSheet();
+    });
+
+    els.scrim.addEventListener('click', closeSheet);
+
+    document.addEventListener('keydown', function(ev){
+      if (ev.key === 'Escape' && openSheetEl) closeSheet();
+    });
+
+    window.addEventListener('resize', function(){
+      if (openSheetEl === els.logSheet) renderLog();
+    });
+  }
+
+  /* ---------- 启动 ---------- */
+  function init(){
+    els.roles = document.getElementById('roles');
+    els.sum = document.getElementById('sumValue');
+    els.balancerChip = document.getElementById('balancerChip');
+    els.balancerNameNote = document.getElementById('balancerNameNote');
+    els.bubble = document.getElementById('levelBubble');
+    els.amountField = document.getElementById('amountField');
+    els.amountInput = document.getElementById('amountInput');
+    els.amountHint = document.getElementById('amountHint');
+    els.presets = document.getElementById('presets');
+    els.signBtn = document.getElementById('signBtn');
+    els.undo = document.getElementById('btnUndo');
+    els.logCount = document.getElementById('logCount');
+    els.btnLog = document.getElementById('btnLog');
+    els.btnReset = document.getElementById('btnReset');
+    els.btnSave = document.getElementById('btnSave');
+    els.btnSetup = document.getElementById('btnSetup');
+    els.scrim = document.getElementById('scrim');
+    els.toast = document.getElementById('toast');
+    els.setupSheet = document.getElementById('setupSheet');
+    els.setupList = document.getElementById('setupList');
+    els.setupNote = document.getElementById('setupNote');
+    els.setupSave = document.getElementById('setupSave');
+    els.logSheet = document.getElementById('logSheet');
+    els.logList = document.getElementById('logList');
+    els.confirmSheet = document.getElementById('confirmSheet');
+    els.confirmReset = document.getElementById('confirmReset');
+
+    var loaded = loadState();
+    state = loaded.state;
+
+    bind();
+    render();
+
+    if (loaded.fresh){
+      openSetup();
+    }
+  }
+
+  if (document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
