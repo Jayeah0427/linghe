@@ -441,7 +441,8 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     <div class="setup-list" id="setupList"></div>
     <p class="setup-note" id="setupNote"></p>
     <p class="sheet-help">规则：每个角色都能自由加减。改动时，最久没被改动的那一个角色会自动补差——3 个角色改其中 2 个，第 3 个自动变；4 个角色改其中 3 个，第 4 个自动变，合计永远是 0。</p>
-    <p class="sheet-help">每个角色卡分两栏记：<b>手动</b>只算你自己按的加减，永远从 0 起算；<b>补差</b>是系统为了让合计归零自动补上的。所以对正在补差的角色按下加减，不会和它身上已有的补差混在一起。</p>
+    <p class="sheet-help">每个角色的数字 = <b>原始</b> + <b>手动</b>；只有那个没被你操作的角色承担<b>补差</b>，让合计归零。你一旦在补差角色上加减，它身上的补差先清零、交给别的角色接手，你的操作照旧从 0 起算。</p>
+    <p class="sheet-help">例：三个角色都是 0，先给角色一 −3，角色三自动变 +3；接着给角色三 −3，结果是 −3 / +6 / −3（补差转移到角色二），合计仍是 0。</p>
     <p class="sheet-help">保存：底部「保存」会把当前数字定为新的原始数字，每个角色的「手动」和「补差」一起归零，并清空本轮撤销记录。</p>
     <p class="sheet-help">iPhone 用法：在 Safari 中打开后点分享按钮 → 添加到主屏幕，就能像 App 一样全屏使用；数据保存在本机浏览器里。</p>
   </div>
@@ -589,6 +590,15 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     }
   }
 
+  // 按当前规则整理一次：除补差角色外，其余角色的数字只由「原始 + 手动」决定
+  function normalizeRoles(roles, touch){
+    var balId = computeBalancerId(roles, touch);
+    for (var i = 0; i < roles.length; i++){
+      if (roles[i].id !== balId) roles[i].cents = roles[i].initial + roles[i].manual;
+    }
+    fitToZero(roles, balId);
+  }
+
   function mapRoles(list){
     return list.slice(0,4).map(function(r, i){
       var name = (r && typeof r.name === 'string' && r.name.trim()) ? r.name.trim().slice(0,8) : DEFAULT_NAMES[i];
@@ -621,7 +631,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
           touch: {},
           seq: 0
         };
-        fitToZero(migrated.roles, computeBalancerId(migrated.roles, migrated.touch));
+        normalizeRoles(migrated.roles, migrated.touch);
         return { state: migrated, fresh: false };
       }
       var data = JSON.parse(raw);
@@ -645,7 +655,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
         return isFinite(e.delta) && typeof e.actor === 'string';
       }).slice(-MAX_LOG) : [];
       var parsed = { roles:roles, amount:(amount === 0 ? 100 : amount), log:log, undo:[], touch:touch, seq:seq };
-      fitToZero(parsed.roles, computeBalancerId(parsed.roles, parsed.touch));
+      normalizeRoles(parsed.roles, parsed.touch);
       return { state:parsed, fresh:false };
     }catch(e){
       return { state: makeDefault(), fresh:false };
@@ -721,8 +731,8 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
         + '<span class="role-meta">' + meta + '</span>'
         + '</div>' + actions + '</div>'
         + (isBal
-            ? '<p class="role-hint">它在补差：数字里的 <span>补差 ' + fmtDelta(auto) + '</span> 是系统补的。你照样能加减，手动从 0 起算，按下去由别的角色接手补差。</p>'
-            : (auto ? '<p class="role-hint">数字里含 <span>补差 ' + fmtDelta(auto) + '</span>，是它上一轮补差留下的；你的手动变动不算在里面。</p>' : ''))
+            ? '<p class="role-hint">它在补差：<span>' + fmtDelta(auto) + '</span> 是系统为了凑 0 补的。你在这张卡上加减时，这份补差会先归零、转给别的角色接手，你的操作从 0 起算。</p>'
+            : '')
         + '</article>';
     }).join('');
 
@@ -800,13 +810,17 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
 
     var oldBalId = computeBalancerId(state.roles, state.touch);
 
-    // 1. 先把这次加减记到被点的角色上：手动变动只累加你自己的操作，不掺补差
+    // 1. 点的正是当前补差角色：先把它的补差归零，交给稍后接手的角色。
+    //    这次操作从它自己的「原始 + 手动」起算，不会叠在系统补差上。
+    if (roleId === oldBalId) role.cents = role.initial + role.manual;
+
+    // 2. 把这次加减记到被点的角色上
     role.cents += delta;
     role.manual += delta;
-    // 2. 它成为“最近改动”的角色
+    // 3. 它成为“最近改动”的角色
     state.seq += 1;
     state.touch[roleId] = state.seq;
-    // 3. 最久没被改动的角色接手补差
+    // 4. 最久没被改动的角色接手补差
     var balId = computeBalancerId(state.roles, state.touch);
     var bal = byId(balId);
     var before = bal ? bal.cents : 0;
