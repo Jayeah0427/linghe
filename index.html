@@ -381,7 +381,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
       <i class="g1"></i><i class="g2"></i><i class="g3"></i>
       <span class="bubble" id="levelBubble"></span>
     </div>
-    <p class="level-note">任何角色都能加减，最久没被改动的 <b id="balancerNameNote">角色三</b> 自动补差，合计始终为 0。</p>
+    <p class="level-note">任何角色都能加减，最久没被改动的 <b id="balancerNameNote">角色三</b> 自动补差，合计始终为 0。你按的记「手动」，系统补的记「补差」。</p>
   </section>
 
   <!-- ===== 本次数额 ===== -->
@@ -441,7 +441,8 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     <div class="setup-list" id="setupList"></div>
     <p class="setup-note" id="setupNote"></p>
     <p class="sheet-help">规则：每个角色都能自由加减。改动时，最久没被改动的那一个角色会自动补差——3 个角色改其中 2 个，第 3 个自动变；4 个角色改其中 3 个，第 4 个自动变，合计永远是 0。</p>
-    <p class="sheet-help">保存：底部「保存」会把当前数字定为新的原始数字，每个角色的「变动」归零，并清空本轮明细，然后开始新一轮。</p>
+    <p class="sheet-help">每个角色卡分两栏记：<b>手动</b>只算你自己按的加减，永远从 0 起算；<b>补差</b>是系统为了让合计归零自动补上的。所以对正在补差的角色按下加减，不会和它身上已有的补差混在一起。</p>
+    <p class="sheet-help">保存：底部「保存」会把当前数字定为新的原始数字，每个角色的「手动」和「补差」一起归零，并清空本轮撤销记录。</p>
     <p class="sheet-help">iPhone 用法：在 Safari 中打开后点分享按钮 → 添加到主屏幕，就能像 App 一样全屏使用；数据保存在本机浏览器里。</p>
   </div>
   <div class="sheet-foot">
@@ -542,10 +543,13 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
   /* ---------- 状态 ---------- */
   function makeDefault(){
     var roles = [0,1,2].map(function(i){
-      return { id:'r'+(i+1), name:DEFAULT_NAMES[i], initial:0, cents:0 };
+      return { id:'r'+(i+1), name:DEFAULT_NAMES[i], initial:0, cents:0, manual:0 };
     });
     return { roles:roles, amount:100, log:[], undo:[], touch:{}, seq:0 };
   }
+
+  // 补差 = 当前数字 − 原始数字 − 本轮手动变动
+  function autoOf(r){ return r.cents - r.initial - r.manual; }
 
   function byId(id){
     for (var i = 0; i < state.roles.length; i++){
@@ -590,7 +594,9 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
       var name = (r && typeof r.name === 'string' && r.name.trim()) ? r.name.trim().slice(0,8) : DEFAULT_NAMES[i];
       var initial = (r && isFinite(r.initial)) ? Math.round(r.initial) : 0;
       var cents = (r && isFinite(r.cents)) ? Math.round(r.cents) : initial;
-      return { id:'r'+(i+1), name:name, initial:initial, cents:cents };
+      // 旧数据没有 manual 字段：把已有变动整体当作手动变动，补差从 0 起算
+      var manual = (r && isFinite(r.manual)) ? Math.round(r.manual) : (cents - initial);
+      return { id:'r'+(i+1), name:name, initial:initial, cents:cents, manual:manual };
     });
   }
 
@@ -650,7 +656,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     try{
       localStorage.setItem(STORE_KEY, JSON.stringify({
         roles: state.roles.map(function(r){
-          return { id:r.id, name:r.name, initial:r.initial, cents:r.cents };
+          return { id:r.id, name:r.name, initial:r.initial, cents:r.cents, manual:r.manual };
         }),
         amount: state.amount,
         touch: state.touch,
@@ -686,7 +692,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
 
     var html = state.roles.map(function(r){
       var isBal = r.id === balId;
-      var delta = r.cents - r.initial;
+      var auto = autoOf(r);
       var cls = r.cents > 0 ? 'is-pos' : (r.cents < 0 ? 'is-neg' : 'is-zero');
       var minusDelta = -amount;
       var plusDelta = amount;
@@ -700,18 +706,23 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
         + fmtDelta(plusDelta) + '</button>'
         + '</div>';
 
+      var meta = '原始 ' + fmtPlain(r.initial)
+        + '<span class="dot">·</span>手动 ' + fmtDelta(r.manual)
+        + (auto ? '<span class="dot">·</span>补差 ' + fmtDelta(auto) : '');
+
       return '<article class="role' + (isBal ? ' is-balancer' : '') + '" data-id="' + r.id + '">'
         + '<div class="role-top">'
         + '<h2 class="role-name">' + esc(r.name) + '</h2>'
-        + (isBal ? '<span class="chip">自动补差</span>' : '')
+        + (isBal ? '<span class="chip">自动补差 ' + fmtDelta(auto) + '</span>' : '')
         + '</div>'
         + '<div class="role-main">'
         + '<div class="role-figure">'
         + '<span class="role-value ' + cls + '" data-value="' + r.id + '">' + fmtDelta(r.cents) + '</span>'
-        + '<span class="role-meta">原始 ' + fmtPlain(r.initial)
-        + '<span class="dot">·</span>变动 ' + fmtDelta(delta) + '</span>'
+        + '<span class="role-meta">' + meta + '</span>'
         + '</div>' + actions + '</div>'
-        + (isBal ? '<p class="role-hint">它也能直接加减，按下后由别的角色接手补差</p>' : '')
+        + (isBal
+            ? '<p class="role-hint">它在补差：数字里的 <span>补差 ' + fmtDelta(auto) + '</span> 是系统补的。你照样能加减，手动从 0 起算，按下去由别的角色接手补差。</p>'
+            : (auto ? '<p class="role-hint">数字里含 <span>补差 ' + fmtDelta(auto) + '</span>，是它上一轮补差留下的；你的手动变动不算在里面。</p>' : ''))
         + '</article>';
     }).join('');
 
@@ -742,7 +753,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     syncAmountUI();
     els.undo.disabled = state.undo.length === 0;
     els.logCount.textContent = String(state.log.length);
-    els.btnSave.disabled = !state.roles.some(function(r){ return r.cents !== r.initial; });
+    els.btnSave.disabled = !state.roles.some(function(r){ return r.cents !== r.initial || r.manual !== 0; });
   }
 
   /* ---------- 动效 ---------- */
@@ -772,7 +783,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
   /* ---------- 记账 ---------- */
   function pushUndo(){
     state.undo.push({
-      roles: state.roles.map(function(r){ return { id:r.id, cents:r.cents }; }),
+      roles: state.roles.map(function(r){ return { id:r.id, cents:r.cents, manual:r.manual }; }),
       touch: JSON.parse(JSON.stringify(state.touch)),
       seq: state.seq,
       logLen: state.log.length
@@ -789,8 +800,9 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
 
     var oldBalId = computeBalancerId(state.roles, state.touch);
 
-    // 1. 先把这次加减记到被点的角色上
+    // 1. 先把这次加减记到被点的角色上：手动变动只累加你自己的操作，不掺补差
     role.cents += delta;
+    role.manual += delta;
     // 2. 它成为“最近改动”的角色
     state.seq += 1;
     state.touch[roleId] = state.seq;
@@ -831,6 +843,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
         if (snap.roles[i].id === r.id){
           pendingFlash[r.id] = r.cents > snap.roles[i].cents ? -1 : 1;
           r.cents = snap.roles[i].cents;
+          r.manual = isFinite(snap.roles[i].manual) ? snap.roles[i].manual : (snap.roles[i].cents - r.initial);
           break;
         }
       }
@@ -846,6 +859,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     state.roles.forEach(function(r){
       if (r.cents !== r.initial) pendingFlash[r.id] = r.cents > r.initial ? -1 : 1;
       r.cents = r.initial;
+      r.manual = 0;
     });
     state.touch = {};
     state.seq = 0;
@@ -856,20 +870,21 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     closeSheet();
   }
 
-  // 保存：把当前数字定为新的「原始数字」，本轮变动归零，明细里留一条分界
+  // 保存：把当前数字定为新的「原始数字」，本轮手动与补差一起归零，明细里留一条分界
   function saveLedger(){
-    var dirty = state.roles.some(function(r){ return r.cents !== r.initial; });
+    var dirty = state.roles.some(function(r){ return r.cents !== r.initial || r.manual !== 0; });
     if (!dirty) return;
     state.roles.forEach(function(r){
       if (r.cents !== r.initial) pendingFlash[r.id] = r.cents > r.initial ? 1 : -1;
       r.initial = r.cents;
+      r.manual = 0;
     });
     state.log.push({ t: Date.now(), type: 'save' });
     if (state.log.length > MAX_LOG) state.log = state.log.slice(-MAX_LOG);
     state.undo = [];
     save();
     render();
-    showToast('已保存：当前数字成为新的原始值，变动归零');
+    showToast('已保存：当前数字成为新的原始值，手动与补差都归零');
   }
 
   /* ---------- 面板开关 ---------- */
@@ -983,7 +998,7 @@ input{font-family:inherit;color:inherit;appearance:none;-webkit-appearance:none;
     var roles = draft.rows.map(function(r, i){
       var initial = (r.id === lastId) ? -others : parsed[i];
       var name = (r.name || '').trim().slice(0, 8) || DEFAULT_NAMES[i];
-      return { id:'r'+(i+1), name:name, initial:initial, cents:initial };
+      return { id:'r'+(i+1), name:name, initial:initial, cents:initial, manual:0 };
     });
 
     state = {
